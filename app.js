@@ -1,4 +1,4 @@
-import { parseLyrics, subtitles, toSrt, cueEnd, timestamp } from './timing.js';
+import { parseLyrics, remapTimings, subtitles, toSrt, cueEnd, timestamp } from './timing.js';
 
 const $ = id => document.getElementById(id);
 const audio = $('audio');
@@ -20,7 +20,8 @@ function projectFrom(raw) {
   }
   if (raw.timings.length > count || raw.timings.some((cue, i) => cue.end > (raw.timings[i + 1]?.start ?? Infinity))) throw Error('Overlapping cues');
   const ratio = previewRatios.has(raw.ratio) ? raw.ratio : defaultRatio;
-  return { version: 1, lyrics: raw.lyrics, mode, punctuation, timings: raw.timings, track: typeof raw.track === 'string' ? raw.track : '', demo: raw.demo === true, style: ['clean','bold','serif'].includes(raw.style) ? raw.style : 'clean', ratio };
+  const draftLyrics = typeof raw.draftLyrics === 'string' ? raw.draftLyrics : undefined;
+  return { version: 1, lyrics: raw.lyrics, draftLyrics, mode, punctuation, timings: raw.timings, track: typeof raw.track === 'string' ? raw.track : '', demo: raw.demo === true, style: ['clean','bold','serif'].includes(raw.style) ? raw.style : 'clean', ratio };
 }
 
 let project = blank();
@@ -77,7 +78,7 @@ function render() {
   project.timings.forEach((timing, i) => Object.assign(cues[i], timing));
   const size = project.timings.length;
   const noun = project.mode === 'word' ? 'word' : 'line';
-  $('cue-count').textContent = `${cues.length} ${noun}${cues.length === 1 ? '' : 's'}`;
+  renderLyricsControls();
   $('progress').textContent = `${size} / ${cues.length}`;
   $('progress-fill').style.width = (cues.length ? 100 * size / cues.length : 0) + '%';
   $('sync-instruction').textContent = cues.length && size === cues.length
@@ -88,13 +89,24 @@ function render() {
   $('end-cue').disabled = !ready() || !openCue();
   $('undo').disabled = !history.length && !size;
   $('reset').disabled = !size;
-  $('start').disabled = !cues.length;
-  $('clear-lyrics').disabled = !project.lyrics;
   for (const mode of ['word', 'line']) $('mode-' + mode).setAttribute('aria-pressed', mode === project.mode);
   if (view === 'sync') renderPrompter();
   if (view === 'timing') renderTimings();
   lastCaption = undefined;
   updatePlayer();
+}
+
+function currentLyrics() { return project.draftLyrics ?? project.lyrics; }
+
+function renderLyricsControls() {
+  const count = view === 'edit' && project.draftLyrics !== undefined
+    ? parseLyrics(currentLyrics(), project.mode, project.punctuation).length
+    : cues.length;
+  const noun = project.mode === 'word' ? 'word' : 'line';
+  $('cue-count').textContent = `${count} ${noun}${count === 1 ? '' : 's'}`;
+  $('start').disabled = !count;
+  $('start').textContent = project.timings.length ? 'Resume syncing' : 'Start syncing';
+  $('clear-lyrics').disabled = !currentLyrics();
 }
 
 function showView(next, focus = false) {
@@ -270,22 +282,66 @@ function editProject(field, value) {
     apply();
   }
 }
+
+function applyLyrics(then) {
+  if (project.draftLyrics === undefined) return then();
+  const lyrics = project.draftLyrics;
+  const next = parseLyrics(lyrics, project.mode, project.punctuation);
+  const timings = remapTimings(cues, next, project.timings);
+  const lost = project.timings.length - timings.length;
+  const apply = () => {
+    if (timings !== project.timings || next.length < cues.length) history = [];
+    project.lyrics = lyrics;
+    delete project.draftLyrics;
+    project.timings = timings;
+    save();
+    render();
+    then();
+  };
+  if (lost) {
+    confirmChange('Apply lyric changes?', `This edit removes ${lost} ${lost === 1 ? 'cue timing' : 'cue timings'}. ${timings.length} will be kept.`, apply);
+  } else {
+    apply();
+  }
+}
+
 function fillInputs() {
-  if ($('lyrics').value !== project.lyrics) $('lyrics').value = project.lyrics;
+  if ($('lyrics').value !== currentLyrics()) $('lyrics').value = currentLyrics();
   $('punctuation').checked = project.punctuation;
   $('caption-style').value = project.style;
   $('caption').dataset.style = project.style;
   ratioSelect.value = project.ratio;
   $('preview-frame').dataset.ratio = project.ratio;
 }
-$('lyrics').addEventListener('input', event => editProject('lyrics', event.target.value));
-$('clear-lyrics').onclick = () => editProject('lyrics', '');
+$('lyrics').addEventListener('input', event => {
+  project.draftLyrics = event.target.value === project.lyrics ? undefined : event.target.value;
+  save();
+  renderLyricsControls();
+});
+$('clear-lyrics').onclick = () => {
+  const clear = () => {
+    delete project.draftLyrics;
+    project.lyrics = '';
+    project.timings = [];
+    history = [];
+    fillInputs();
+    save();
+    render();
+  };
+  if (project.timings.length) confirmChange('Clear lyrics?', 'This also clears their timings.', clear);
+  else clear();
+};
 $('punctuation').onchange = event => editProject('punctuation', event.target.checked);
 for (const mode of ['word', 'line']) $('mode-' + mode).onclick = () => editProject('mode', mode);
 const tabs = ['edit', 'sync', 'timing'];
+function switchView(next, focus = false) {
+  const open = () => showView(next, focus);
+  if (next === 'edit') open();
+  else applyLyrics(open);
+}
 for (const name of tabs) {
   const tab = $('tab-' + name);
-  tab.onclick = () => showView(name);
+  tab.onclick = () => switchView(name);
   tab.onkeydown = event => {
     let index = tabs.indexOf(name);
     if (event.key === 'ArrowRight') index++;
@@ -295,13 +351,18 @@ for (const name of tabs) {
     else return;
     event.preventDefault();
     const next = tabs[(index + tabs.length) % tabs.length];
-    showView(next);
-    $('tab-' + next).focus();
+    if (next === 'edit') showView(next, true);
+    else applyLyrics(() => {
+      showView(next);
+      $('tab-' + next).focus();
+    });
   };
 }
 $('start').onclick = () => {
-  showView('sync', true);
-  if (!ready()) toast('Upload audio to start tapping.');
+  applyLyrics(() => {
+    showView('sync', true);
+    if (!ready()) toast('Upload audio to start tapping.');
+  });
 };
 $('caption-style').onchange = event => {
   project.style = event.target.value;
@@ -592,7 +653,7 @@ $('demo').onclick = () => {
     replaceProject(next, 'sync');
     toast('Play the beat and tap each lyric in time.');
   };
-  if (project.lyrics || project.track) confirmChange('Open the demo?', 'The practice project replaces the current workspace. Save a project copy first to keep it.', apply);
+  if (currentLyrics() || project.lyrics || project.track) confirmChange('Open the demo?', 'The practice project replaces the current workspace. Save a project copy first to keep it.', apply);
   else apply();
 };
 
@@ -634,8 +695,8 @@ $('project-file').onchange = async event => {
   if (!file) return;
   try {
     const next = projectFrom(JSON.parse(await file.text()));
-    const apply = () => replaceProject(next, next.timings.length ? 'sync' : 'edit');
-    if (project.lyrics || project.track) confirmChange('Open another project?', 'This replaces the project in your current workspace.', apply);
+    const apply = () => replaceProject(next, next.draftLyrics === undefined && next.timings.length ? 'sync' : 'edit');
+    if (currentLyrics() || project.lyrics || project.track) confirmChange('Open another project?', 'This replaces the project in your current workspace.', apply);
     else apply();
   } catch {
     toast('Choose a valid Synce project file.');
@@ -652,13 +713,13 @@ function renderExport() {
   $('download-srt').disabled = $('copy-srt').disabled = !output.length;
   $('export-group').disabled = project.mode === 'line';
 }
-$('export-open').onclick = () => {
+$('export-open').onclick = () => applyLyrics(() => {
   const stem = filename(project.track.replace(/\.[^.]+$/, ''), 'synce-lyrics');
   $('export-name').value = stem;
   if (project.mode === 'line') $('export-group').value = 'cue';
   renderExport();
   $('export-dialog').showModal();
-};
+});
 $('export-group').onchange = renderExport;
 $('download-srt').onclick = async () => {
   const name = filename($('export-name').value.replace(/\.srt$/i, ''), 'synce-lyrics');
@@ -702,4 +763,4 @@ projectMenu.addEventListener('keydown', event => {
 if (desktop) $('download-srt').textContent = 'Save .srt';
 fillInputs();
 setTrack(project.demo ? demoBeat() : null);
-showView(project.timings.length ? 'sync' : 'edit');
+showView(project.draftLyrics === undefined && project.timings.length ? 'sync' : 'edit');

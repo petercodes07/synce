@@ -7,6 +7,28 @@ export function parseLyrics(lyrics, mode, punctuation) {
   });
 }
 
+// Equal-length edits keep each cue's slot. With added cues, sync resumes at
+// the first new slot because timings are stored as a continuous prefix.
+export function remapTimings(previous, next, timings) {
+  if (previous.length === next.length) return timings;
+  let prefix = 0;
+  while (prefix < Math.min(previous.length, next.length) &&
+         previous[prefix].text === next[prefix].text) prefix++;
+  if (prefix >= timings.length) return timings;
+
+  let oldSuffix = previous.length;
+  let newSuffix = next.length;
+  while (oldSuffix > prefix && newSuffix > prefix &&
+         previous[oldSuffix - 1].text === next[newSuffix - 1].text) {
+    oldSuffix--;
+    newSuffix--;
+  }
+  if (newSuffix === prefix) {
+    return [...timings.slice(0, prefix), ...timings.slice(oldSuffix)];
+  }
+  return timings.slice(0, prefix);
+}
+
 export function cueEnd(cues, index, limit = Infinity) {
   const cue = cues[index];
   const next = cues[index + 1]?.start ?? Infinity;

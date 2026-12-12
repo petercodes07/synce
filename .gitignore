@@ -1,0 +1,4 @@
+dist/
+
+# Local subtitle exports
+*.srt

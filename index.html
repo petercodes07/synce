@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#19171e"><title>Synce — Lyrics in time</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Synce home"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>synce<span class="brand-dot">.</span></a>
+    <div class="top-actions">
+      <details id="project-menu" class="project-menu">
+        <summary>Project</summary>
+        <div class="project-actions">
+          <button id="open-project">Open project</button>
+          <button id="save-project">Save project</button>
+          <button id="demo">Try a demo</button>
+          <span id="save-status" class="save-status" role="status">Saved on this device</span>
+        </div>
+      </details>
+      <button class="primary" id="export-open">Export SRT</button>
+    </div>
+  </header>
+  <main>
+    <h1 class="sr-only">Synce lyric studio</h1>
+    <section class="track-panel" aria-label="Audio player">
+      <div class="track-header"><div class="track-identity"><div><h2 id="track-name">Audio</h2><p id="track-detail">Drop audio anywhere</p></div></div><label class="button upload-button" for="audio-file"><span id="upload-label">Add audio</span></label><input id="audio-file" type="file" accept="audio/*" class="sr-only"></div>
+      <div id="track-controls" hidden>
+      <div class="wave-wrap"><canvas id="waveform" aria-hidden="true"></canvas><input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek audio" disabled><div id="wave-empty">Your waveform will appear here</div><div id="playhead"></div></div>
+      <div class="ruler" aria-hidden="true"><span>0:00</span><span id="ruler-mid">—</span><span id="ruler-end">—</span></div>
+      <div class="transport"><div class="transport-buttons"><button id="rewind" title="Back 3 seconds" aria-label="Back 3 seconds">↶ <small>3s</small></button><button id="play" class="play" aria-label="Play audio">▶</button><button id="forward" title="Forward 3 seconds" aria-label="Forward 3 seconds"><small>3s</small> ↷</button><span class="time"><b id="current-time">00:00.00</b><span>/</span><span id="duration">00:00.00</span></span></div><div class="transport-options"><label>Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option></select></label><span class="shortcut"><kbd>P</kbd> play / pause</span></div></div>
+      </div>
+    </section>
+    <div class="studio-grid">
+      <section class="lyrics-panel">
+        <div class="panel-heading"><div class="tabs" role="tablist" aria-label="Lyrics workspace"><button id="tab-edit" role="tab" aria-selected="true" aria-controls="edit-view">Lyrics</button><button id="tab-sync" role="tab" aria-selected="false" aria-controls="sync-view">Sync</button><button id="tab-timing" role="tab" aria-selected="false" aria-controls="timing-view">Timing</button></div><span id="cue-count" class="subtle">0 words</span></div>
+        <div id="edit-view" role="tabpanel" aria-labelledby="tab-edit">
+          <label for="lyrics" class="sr-only">Song lyrics</label><textarea id="lyrics" spellcheck="false" placeholder="Paste your lyrics. Use a new line for each phrase."></textarea>
+          <div class="editor-bottom"><label class="check"><input id="punctuation" type="checkbox" checked> Keep punctuation</label><button id="clear-lyrics" class="text-button">Clear lyrics</button></div>
+          <div class="start-row"><div class="segmented" aria-label="Sync mode"><button id="mode-word" aria-pressed="true">Word by word</button><button id="mode-line" aria-pressed="false">Line by line</button></div><button id="start" class="primary">Start syncing</button></div>
+        </div>
+        <div id="sync-view" role="tabpanel" aria-labelledby="tab-sync" hidden>
+          <div class="sync-meta"><span id="sync-instruction">Play your track. Tap as you hear each word.</span><span id="progress">0 / 0</span></div><div class="progress-track"><div id="progress-fill"></div></div>
+          <div id="teleprompter" class="teleprompter"></div>
+          <div class="sync-tools"><button id="undo">↶ Undo</button><button id="end-cue">End cue <kbd>E</kbd></button><button id="reset" class="text-button">Reset timings</button></div>
+          <button id="tap" class="tap"><span id="tap-label">Tap next word</span><kbd>Space</kbd></button><p class="sync-tip">Tap “End cue” before a pause. Click a timed lyric to seek to it.</p>
+        </div>
+        <div id="timing-view" role="tabpanel" aria-labelledby="tab-timing" hidden><div class="timing-intro"><p>Adjust cue times in seconds.</p></div><div class="table-scroll"><table><thead><tr><th scope="col">Lyric</th><th scope="col">Start</th><th scope="col">End</th></tr></thead><tbody id="timing-rows"></tbody></table></div><p id="timing-empty" class="empty-note">Sync your lyrics first. Your timestamps will appear here.</p></div>
+      </section>
+      <aside class="preview-panel">
+        <div class="panel-heading">
+          <h2>Caption preview</h2>
+          <div class="preview-options">
+            <select id="caption-style" aria-label="Caption style">
+              <option value="clean">Clean</option>
+              <option value="bold">Bold</option>
+              <option value="serif">Editorial</option>
+            </select>
+            <select id="preview-ratio" aria-label="Preview aspect ratio">
+              <option value="9:16">9:16</option>
+              <option value="4:5">4:5</option>
+              <option value="1:1">1:1</option>
+              <option value="4:3">4:3</option>
+              <option value="16:9">16:9</option>
+            </select>
+          </div>
+        </div>
+        <div class="preview-stage">
+          <div id="preview-frame" class="preview-frame" data-ratio="9:16">
+            <div class="caption" id="caption">Your lyrics here</div>
+            <div class="frame-bottom"><span id="preview-time">00:00</span></div>
+          </div>
+        </div>
+        <p class="preview-note">Style and ratio apply to the preview.</p>
+      </aside>
+    </div>
+    <footer>Audio stays on your device.</footer>
+  </main>
+  <audio id="audio" preload="auto"></audio><input type="file" id="project-file" accept=".json,application/json" hidden>
+  <dialog id="export-dialog"><div class="dialog-heading"><div><h2>Export subtitles</h2></div><button class="close" data-close="export-dialog" aria-label="Close export">×</button></div><p id="export-status"></p><label class="field">Subtitle grouping<select id="export-group"><option value="cue">Individual cues</option><option value="line">Original lyric lines</option></select></label><label class="field">Filename<input id="export-name" value="synce-lyrics" maxlength="100"></label><label class="field">SRT preview<textarea id="srt-preview" readonly rows="10"></textarea></label><p class="subtle">Import the .srt file into your video editor alongside the same audio.</p><div class="dialog-actions"><button id="copy-srt">Copy SRT</button><button class="primary" id="download-srt">Download SRT</button></div></dialog>
+  <dialog id="confirm-dialog"><h2 id="confirm-title">Replace current work?</h2><p id="confirm-message"></p><div class="dialog-actions"><button id="confirm-cancel">Cancel</button><button id="confirm-ok" class="primary">Continue</button></div></dialog>
+  <div id="file-drop" aria-hidden="true" hidden><span>Drop audio anywhere</span></div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="app.js"></script>
+</body></html>
